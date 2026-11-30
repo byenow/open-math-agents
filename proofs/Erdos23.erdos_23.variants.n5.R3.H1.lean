@@ -35,11 +35,10 @@ def Good (a t : Row) : Prop :=
 lemma edge_sound {a lo hi t : Row} {i j k m n : Fin 5}
     (h : edge a lo hi i j k m n = true) (lower : lo ≤ t) (upper : t ≤ hi) :
     a i * a j + min (t i + t j + t m) (t k + t n) ≤ 25 + t i * t j := by
-  have he := of_decide_eq_true h
-  exact (Nat.add_le_add_left (min_le_min
-    (Nat.add_le_add (Nat.add_le_add (upper i) (upper j)) (upper m))
-    (Nat.add_le_add (upper k) (upper n))) _).trans
-    (he.trans (Nat.add_le_add_left (Nat.mul_le_mul (lower i) (lower j)) _))
+  calc
+    _ ≤ a i * a j + min (hi i + hi j + hi m) (hi k + hi n) := by gcongr <;> apply upper
+    _ ≤ 25 + lo i * lo j := of_decide_eq_true h
+    _ ≤ _ := by gcongr <;> apply lower
 
 lemma box_sound {a lo hi t : Row} (h : box a lo hi = true) (lower : lo ≤ t)
     (upper : t ≤ hi) : Good a t := by
@@ -66,15 +65,8 @@ lemma checkBox_sound {a t : Row} (indices : List (Fin 5)) {lo hi : Row}
   | cons i rest ih =>
     rcases Bool.or_eq_true_iff.mp h with hit | split
     · exact box_sound hit lower upper
-    · apply ih (get split (upper i))
-      · intro j
-        by_cases e : j = i
-        · simp [e]
-        · simpa [Function.update_of_ne e] using lower j
-      · intro j
-        by_cases e : j = i
-        · simp [e]
-        · simpa [Function.update_of_ne e] using upper j
+    · apply ih (get split (upper i)) <;> intro j <;>
+        by_cases e : j = i <;> simp [e, lower j, upper j]
 
 -- Rotate a smallest class into position zero. Subtract its size from each
 -- class, leaving four nonnegative entries whose sum is 24 - 5*m.
@@ -86,10 +78,10 @@ def slice (p : Row → Bool) (m : ℕ) : Bool :=
 lemma slice_sound {p : Row → Bool} (a : Row) (total : ∑ i, a i = 24)
     (least : ∀ i, a 0 ≤ a i) (h : slice p (a 0) = true) : p a = true := by
   rw [Fin.sum_univ_five] at total
-  have h1 := least 1
-  have h2 := least 2
-  have h3 := least 3
-  have h4 := least 4
+  have := least 1
+  have := least 2
+  have := least 3
+  have := least 4
   let m := a 0
   let r := 24 - 5*m
   have hb := get h (show a 1 - m ≤ r by dsimp [r, m]; omega)
@@ -98,9 +90,8 @@ lemma slice_sound {p : Row → Bool} (a : Row) (total : ∑ i, a i = 24)
   change p ![m, m+(a 1-m), m+(a 2-m), m+(a 3-m),
     m+(r-(a 1-m)-(a 2-m)-(a 3-m))] = true at hd
   have last : m+(r-(a 1-m)-(a 2-m)-(a 3-m)) = a 4 := by dsimp [r, m]; omega
-  rw [last, show m+(a 1-m) = a 1 by dsimp [m]; omega,
-    show m+(a 2-m) = a 2 by dsimp [m]; omega,
-    show m+(a 3-m) = a 3 by dsimp [m]; omega] at hd
+  rw [last, Nat.add_sub_of_le (least 1), Nat.add_sub_of_le (least 2),
+    Nat.add_sub_of_le (least 3)] at hd
   convert hd using 2
   funext i
   fin_cases i <;> rfl
